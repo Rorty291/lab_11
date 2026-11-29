@@ -1,5 +1,5 @@
 import pandas as pd
-
+import os
 # Завдання для всіх варіантів
 # 1. Завантажити дані з файлу data/sales_data.csv у DataFrame.
 # 2. Вивести перші 5 рядків DataFrame, отримати загальну інформацію про нього та статистичні характеристики числових стовпців.
@@ -7,56 +7,69 @@ import pandas as pd
 # Ваш код починається тут
 
 # 1. Завантаження даних
-df = pd.read_csv('data/sales_data.csv', parse_dates=['date'])
+script_dir = os.path.dirname(os.path.abspath(__file__))
+file_path = os.path.join(script_dir, "..", "data", "sales_data.csv")
+file_path = os.path.normpath(file_path)
+
+df = pd.read_csv(file_path, parse_dates=['date'])
 
 # 2. Первинний аналіз даних
 print("Перші 5 рядків:")
 print(df.head())
+
+print("\nОстанній рядок")
+print(df[-1:])
+
 print("\nЗагальна інформація:")
 df.info()
+
 print("\nСтатистичні характеристики:")
 print(df.describe())
 
 
-# Подальший код для вашого варіанту
+filtered_df = df[(df['quantity'] % 2 == 0)]
 
-# Приклад виконання завдання (з лекції)
-# Розкоментуйте та адаптуйте для свого варіанту
+print("\nВідфільтровані дані:")
+print(filtered_df)
 
-# # 3. Фільтрація даних
-# filtered_df = df[(df['store_id'] == 1) & (df['quantity'] > 2)]
-# print("\nВідфільтровані дані:")
-# print(filtered_df)
-#
-# # 4. Сортування даних
-# sorted_df = df.sort_values(by=['date', 'order_id'], ascending=[True, False])
-# print("\nВідсортовані дані:")
-# print(sorted_df)
-#
-# # 5. Групування та агрегування даних
-# grouped_df = df.groupby(['store_id', 'product_id'])['quantity'].sum().reset_index()
-# print("\nЗгруповані дані:")
-# print(grouped_df)
-#
-# # 6. Додавання стовпця
-# # Спочатку обробимо пропущені значення в 'price', щоб уникнути помилок
-# df['price'] = df.groupby('store_id')['price'].transform(lambda x: x.fillna(x.mean()))
-# df['total_amount'] = df['quantity'] * df['price']
-# print("\nДані з новим стовпцем total_amount:")
-# print(df)
-#
-# # 7. Видалення стовпців
-# df_after_drop = df.drop(columns=['order_id', 'product_id'])
-# print("\nДані після видалення стовпців:")
-# print(df_after_drop)
-#
-# # 8. Обробка пропущених значень (вже частково зроблено)
-# # df['price'] = df.groupby('store_id')['price'].transform(lambda x: x.fillna(x.mean()))
-# print("\nДані після заповнення пропущених значень в 'price':")
-# print(df)
-#
-# # 9. Створення зведеної таблиці
-# df['month'] = df['date'].dt.month
-# pivot_table = df.pivot_table(values='total_amount', index='store_id', columns='month', aggfunc='sum')
-# print("\nЗведена таблиця:")
-# print(pivot_table)
+
+sorted_df = filtered_df.sort_values(by=['store_id', 'product_id'], ascending=[True, False])
+
+print("\nВідсортовані дані:")
+print(sorted_df)
+
+
+grouped_df = sorted_df.groupby('date').agg(
+    median_price=('price', 'median'),
+    unique_stores=('store_id', 'unique')
+).reset_index()
+
+print("\nЗгруповані дані:")
+print(grouped_df)
+
+
+add_df = sorted_df.copy()
+add_df['price'] = add_df.groupby(['store_id', 'product_id'])['price'].transform('mean')
+add_df['price_rank'] = add_df.groupby('store_id')['price'].rank(method='min')
+
+print("\nДані з новим стовпцем total_amount:")
+print(add_df)
+
+df_after_drop = add_df.drop(columns=['order_id', 'price', 'quantity'])
+
+print("\nДані після видалення стовпців:")
+print(df_after_drop)
+
+# df_after_drop['price_rank'] = df_after_drop.groupby('store_id')['price_rank'].transform(lambda x: x.fillna(x.mean()))
+print("\nДані після заповнення пропущених значень: ")
+print(df_after_drop)
+
+pivot_table = df_after_drop.pivot_table(
+    index='date',
+    columns='store_id',
+    values='price_rank',
+    aggfunc='min'
+)
+
+print("\nЗведена таблиця:")
+print(pivot_table)
